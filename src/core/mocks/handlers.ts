@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { getQuickJS } from "quickjs-emscripten";
 import { z } from "zod";
 import { pathMatches } from "./scenarios";
+import { runInWorker } from "../scripts/workers";
 
 export const MAX_HANDLERS = 20;
 export const MAX_HANDLER_CODE = 16 * 1024;
@@ -242,8 +243,37 @@ const GUEST = String.raw`
 
 let quickjs: ReturnType<typeof getQuickJS> | null = null;
 
-/** Run one handler. Never throws: failures come back as `{ ok: false, error }`. */
+/**
+ * Run one handler on a pool worker so a slow handler, which any caller of a public mock can trigger,
+ * cannot stall the server. Never throws: failures come back as `{ ok: false, error }`.
+ */
 export async function runHandler(
+  code: string,
+  input: HandlerInput,
+  options: { timeoutMs?: number } = {},
+): Promise<HandlerRun> {
+  const started = Date.now();
+  const timeoutMs = Math.min(
+    MAX_HANDLER_TIMEOUT_MS,
+    Math.max(10, options.timeoutMs ?? DEFAULT_HANDLER_TIMEOUT_MS),
+  );
+  const outcome = await runInWorker<HandlerRun>(
+    { kind: "mock-handler", code, input, options },
+    { hardLimitMs: timeoutMs + 5000 },
+  );
+  if (!outcome) return runHandlerInline(code, input, options);
+  if (outcome.status === "done") return outcome.result;
+  return {
+    ok: false,
+    error:
+      outcome.status === "timeout" ? `The handler ran longer than ${timeoutMs} ms` : "The handler failed",
+    logs: [],
+    ms: Date.now() - started,
+  };
+}
+
+/** Run one handler on the calling thread (used inside pool workers, and where workers are off). */
+export async function runHandlerInline(
   code: string,
   input: HandlerInput,
   options: { timeoutMs?: number } = {},

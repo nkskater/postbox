@@ -207,13 +207,19 @@ describe("load runner", () => {
         thinkMs: 20,
       }),
     );
-    const byUser = new Map<string, number[]>();
-    for (const s of seen.filter((s) => s.path === "/count"))
-      byUser.set(s.user ?? "?", [...(byUser.get(s.user ?? "?") ?? []), Number(s.n)]);
-    expect([...byUser.keys()].sort()).toEqual(["u0", "u1", "u2"]);
-    for (const [, counts] of byUser) {
-      expect(counts.length).toBeGreaterThanOrEqual(1);
-      // Each user's counter runs 1, 2, 3, ... without being touched by the others.
+    const counted = seen.filter((s) => s.path === "/count");
+    expect([...new Set(counted.map((s) => s.user))].sort()).toEqual(["u0", "u1", "u2"]);
+    // Data rows rotate per iteration (row = (vu + iteration) % rows), so the counter value n = iteration + 1
+    // and the row identify the virtual user without relying on the users running in lockstep.
+    const byVu = new Map<number, number[]>();
+    for (const s of counted) {
+      const n = Number(s.n);
+      const vu = (((Number(s.user?.slice(1)) - (n - 1)) % 3) + 3) % 3;
+      byVu.set(vu, [...(byVu.get(vu) ?? []), n]);
+    }
+    expect([...byVu.keys()].sort()).toEqual([0, 1, 2]);
+    for (const [, counts] of byVu) {
+      // Each virtual user's counter runs 1, 2, 3, ... without being touched by the others.
       expect(counts).toEqual(counts.map((_, i) => i + 1));
     }
   }, 20000);
