@@ -100,3 +100,4 @@ const source = `// Rebuild with npm run build:sandbox.\nexport const LIBRARY_UNI
 if ((await readFile(output, "utf8").catch(() => "")) !== source) await writeFile(output, source);
 
 await import("./build-visualizer.mjs");
+await import("./build-sandbox-worker.mjs");

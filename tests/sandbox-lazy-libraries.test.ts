@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { describe, expect, it, vi } from "vitest";
 import { getQuickJS } from "quickjs-emscripten";
-import { runScript, type ScriptContext } from "@/core/scripts/sandbox";
+import { runScriptInline as runScript, type ScriptContext } from "@/core/scripts/sandbox";
 import { emptyScopes } from "@/core/variables/resolver";
 
 const context = (): ScriptContext => ({

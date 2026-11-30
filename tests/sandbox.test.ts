@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { getQuickJS } from "quickjs-emscripten";
-import { runScript, type ScriptContext } from "@/core/scripts/sandbox";
+import { runScript, runScriptInline, type ScriptContext } from "@/core/scripts/sandbox";
 import { emptyScopes } from "@/core/variables/resolver";
 
 function ctx(partial: Partial<ScriptContext> = {}): ScriptContext {
@@ -73,7 +73,7 @@ describe("script sandbox", () => {
     const clear = vi.spyOn(globalThis, "clearTimeout");
     try {
       for (let i = 0; i < 25; i++) {
-        const result = await runScript("setTimeout(() => {}, 60000); while (true) {}", ctx(), {
+        const result = await runScriptInline("setTimeout(() => {}, 60000); while (true) {}", ctx(), {
           limits: { timeoutMs: 5 },
         });
         expect(result.error).toMatch(/time limit/);

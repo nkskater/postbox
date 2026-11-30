@@ -20,6 +20,7 @@ import { generateDynamic } from "../variables/dynamic";
 import { CONSOLE_LEVELS, describeIssues, sandboxStateSchema, sendRequestSpecSchema } from "../schemas";
 import { BOOTSTRAP_SOURCE } from "./bootstrap";
 import { LIBRARY_LOADER_SOURCE } from "./library-loader";
+import { runInWorker } from "./workers";
 
 // One shared host chunk; only requested units cross into each fresh guest runtime.
 let librariesSource: Promise<typeof import("./libraries.generated")> | undefined;
@@ -145,13 +146,63 @@ export interface RunScriptOptions {
   secrets?: string[];
   /** Label used for console entries, e.g. "Collection pre-request". */
   source?: string;
+  /** Polled while guest code runs; true stops it like an aborted signal (set across threads by the worker pool). */
+  interrupted?: () => boolean;
 }
 
 let quickjsPromise: ReturnType<typeof getQuickJS> | null = null;
 const loadQuickJS = () => (quickjsPromise ??= getQuickJS());
 
-/** Run a single script. Never throws for script errors; they are returned in `error`. */
+/**
+ * Run a single script. Never throws for script errors; they are returned in `error`.
+ * Scripts run on a worker thread so a busy script cannot stall the server; the main thread keeps
+ * the host functions (requests, network policy, persistence) and terminates a worker that overruns.
+ */
 export async function runScript(
+  code: string,
+  ctx: ScriptContext,
+  opts: RunScriptOptions = {},
+): Promise<ScriptResult> {
+  if (!code.trim() || opts.signal?.aborted) return runScriptInline(code, ctx, opts);
+  const limits = { ...DEFAULT_LIMITS, ...opts.limits };
+  const timeoutMs = Number.isSafeInteger(limits.timeoutMs) && limits.timeoutMs > 0 ? limits.timeoutMs : 5000;
+  const outcome = await runInWorker<ScriptResult>(
+    {
+      kind: "script",
+      code,
+      ctx,
+      options: {
+        limits,
+        secrets: opts.secrets,
+        source: opts.source,
+        sendRequest: Boolean(opts.host?.sendRequest),
+        runRequest: Boolean(opts.host?.runRequest),
+      },
+    },
+    // Setup (5 s) and bundled-library loading (5 s) have their own budgets on top of the script limit.
+    { host: opts.host, signal: opts.signal, hardLimitMs: timeoutMs + 15_000 },
+  );
+  if (!outcome) return runScriptInline(code, ctx, opts);
+  if (outcome.status === "done") return outcome.result;
+  const error =
+    outcome.status === "timeout"
+      ? `Script exceeded the time limit of ${timeoutMs} ms`
+      : outcome.status === "cancelled"
+        ? "Script cancelled"
+        : `Sandbox error: ${outcome.message}`;
+  return {
+    scopes: ctx.scopes,
+    request: ctx.request,
+    tests: [],
+    logs: [],
+    nextRequestSet: false,
+    skipRequest: false,
+    error,
+  };
+}
+
+/** Run a single script on the calling thread (used inside pool workers, and where workers are off). */
+export async function runScriptInline(
   code: string,
   ctx: ScriptContext,
   opts: RunScriptOptions = {},
@@ -197,7 +248,9 @@ export async function runScript(
   let deadline = Date.now() + 5000;
   runtime.setMemoryLimit(limits.memoryBytes);
   runtime.setMaxStackSize(1024 * 1024);
-  runtime.setInterruptHandler(() => opts.signal?.aborted === true || Date.now() >= deadline);
+  runtime.setInterruptHandler(
+    () => opts.signal?.aborted === true || opts.interrupted?.() === true || Date.now() >= deadline,
+  );
   const vm = runtime.newContext();
 
   let disposed = false;
@@ -458,7 +511,7 @@ export async function runScript(
         outcome.error.dispose();
         break;
       }
-      if (opts.signal?.aborted) {
+      if (opts.signal?.aborted || opts.interrupted?.()) {
         error = "Script cancelled";
         break;
       }

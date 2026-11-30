@@ -173,6 +173,19 @@ filesystem, `require`, or the host's globals.
   and `tests[...]` are also supported.
 - **Async**: host operations return QuickJS promises. The host keeps pumping
   pending jobs until all promises and timers settle or the deadline passes.
+- **Worker threads**: QuickJS runs synchronously, so scripts and mock handlers
+  run on a small `worker_threads` pool (`core/scripts/workers.ts`) instead of
+  the server's event loop. Each worker runs one job at a time in a fresh
+  runtime. Host requests (`pm.sendRequest`, `pm.execution.runRequest`) and
+  dynamic variables are bridged back to the main thread, so network policy,
+  redaction and persistence stay there. The main thread interrupts busy guest
+  code on cancellation through a shared flag and terminates a worker that
+  overruns its limits. Jobs started by a running job's host request never wait
+  for a free worker, so nested requests cannot deadlock the pool.
+  `npm run build:sandbox` bundles the worker (`worker-entry.ts`) into a
+  generated module started with `eval`, so no extra file has to ship with the
+  standalone server. `SCRIPT_WORKERS` sets the pool size (`0` runs scripts on
+  the calling thread); the CLI always runs them in process.
 - After the script finishes, the sandbox serialises the mutated scopes,
   request, test results and logs back to the host.
 

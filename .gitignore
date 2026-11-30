@@ -50,6 +50,7 @@ CLAUDE.md
 
 # sandbox browser bundle, rebuilt by npm scripts
 src/core/scripts/libraries.generated.ts
+src/core/scripts/worker.generated.ts
 
 src/core/visualizer/runtime.generated.ts
 # Local workflow instruction pointers

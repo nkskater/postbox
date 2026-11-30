@@ -16,6 +16,7 @@ import { renderReport, type ReportFormat } from "../core/runner/reporters";
 import { flattenTree, runCollection } from "../core/runner/runner";
 import { DEFAULT_RUN_OPTIONS, type Variable } from "../core/types";
 import { emptyScopes, redactSecrets, variablesToRecord } from "../core/variables/resolver";
+import { setScriptExecution } from "../core/scripts/workers";
 import { CliError, EXIT } from "./errors";
 import { registerGit } from "./git";
 import { registerGovernance } from "./governance";
@@ -207,6 +208,9 @@ async function run(file: string, options: Options) {
     process.removeListener("SIGTERM", terminate);
   }
 }
+
+// One user, one run: scripts stay on the CLI's own thread instead of a server worker pool.
+setScriptExecution("inline");
 
 const program = new Command()
   .name("postbox")
