@@ -50,6 +50,9 @@ const BACKGROUND: Record<"dark" | "light", Oklch> = {
   light: { l: 0.99, c: 0, h: 0 },
 };
 
+/** Roughly the lightest tinted surface accent text sits on in the light theme (bg-primary/15, accent rows). */
+const LIGHT_TINT: Oklch = { l: 0.93, c: 0, h: 0 };
+
 /** Accept a preset id or a #rrggbb custom color. */
 export function isValidAccent(value: string): boolean {
   return ACCENT_PRESETS.some((p) => p.id === value) || !!hexToOklch(value);
@@ -77,6 +80,12 @@ export function accentTokens(value: string, theme: "dark" | "light"): AccentToke
   // Custom colors are kept exactly as picked; the UI shows a warning instead.
   for (let i = 0; preset && contrast(primary, foreground) < 4.5 && i < 20; i++) {
     primary = { ...primary, l: primary.l + (foreground === white ? -0.01 : 0.01) };
+    foreground = pick(primary);
+  }
+  // In the light theme the accent is also used as text (links, badges on a faint accent tint):
+  // presets darken until that text reaches 4.5:1 on a tinted light surface too.
+  for (let i = 0; preset && theme === "light" && contrast(primary, LIGHT_TINT) < 4.5 && i < 20; i++) {
+    primary = { ...primary, l: primary.l - 0.01 };
     foreground = pick(primary);
   }
   return {

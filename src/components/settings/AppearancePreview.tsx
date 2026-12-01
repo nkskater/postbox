@@ -22,6 +22,7 @@ export function AppearancePreview() {
         <div className="flex items-center gap-2">
           <Input
             readOnly
+            aria-label="Preview URL"
             value="https://api.example.com/users?page=1"
             className="h-8 flex-1 font-mono text-xs"
           />

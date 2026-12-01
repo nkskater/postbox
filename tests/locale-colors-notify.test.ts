@@ -8,8 +8,10 @@ import {
   relativeTimeWith,
   type LocaleOptions,
 } from "@/lib/locale";
+import { contrast, hexToOklch } from "@/lib/color";
 import {
   DEFAULT_METHOD_COLORS,
+  LIGHT_METHOD_COLORS,
   METHODS,
   STATUS_KEYS,
   colorVars,
@@ -123,6 +125,17 @@ describe("custom colors", () => {
     expect(custom["--method-post"]).toBe(DEFAULT_METHOD_COLORS.POST);
     expect(custom["--status-error"]).toBe("#00ff00");
     expect(custom["--status-ok"]).toBe("var(--success)");
+  });
+
+  it("uses darker method defaults in the light theme that reach 4.5:1 on light surfaces", () => {
+    const light = colorVars('{"GET":"#ff0000"}', "{}", "light");
+    expect(light["--method-get"]).toBe("#ff0000");
+    for (const m of METHODS.filter((x) => x !== "GET")) {
+      const color = light[`--method-${m.toLowerCase()}`];
+      expect(color).toBe(LIGHT_METHOD_COLORS[m]);
+      // #eaebee is the hovered or selected sidebar row in the light theme.
+      expect(contrast(hexToOklch(color)!, hexToOklch("#eaebee")!), m).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("flows into the computed appearance, which is cached for the next page load", () => {

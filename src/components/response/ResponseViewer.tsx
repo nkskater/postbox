@@ -152,7 +152,7 @@ export function ResponseViewer({
       <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
         <Send className="size-8 opacity-40" />
         <span>Enter a URL and click Send to get a response</span>
-        <span className="text-xs opacity-70">
+        <span className="text-xs">
           <ShortcutHint id="send" /> to send · <ShortcutHint id="save" /> to save
         </span>
       </div>
@@ -420,6 +420,7 @@ export function ResponseViewer({
                       language="text"
                       readOnly
                       wrap={wrap}
+                      ariaLabel="Response body"
                     />
                   </div>
                 </div>
@@ -429,6 +430,7 @@ export function ResponseViewer({
                   language={view === "pretty" ? lang : "text"}
                   readOnly
                   wrap={wrap}
+                  ariaLabel="Response body"
                 />
               )}
             </div>

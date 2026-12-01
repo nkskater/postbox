@@ -166,6 +166,7 @@ export function BodyEditor({
               value={body.raw}
               language={body.language}
               onChange={(raw) => onChange({ ...body, raw })}
+              ariaLabel="Request body"
             />
           </div>
         )}

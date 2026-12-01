@@ -231,6 +231,7 @@ export function App({ authEnabled }: { authEnabled: boolean }) {
   return (
     <TooltipProvider>
       <div className="flex h-screen flex-col">
+        <h1 className="sr-only">Postbox</h1>
         <TopBar authEnabled={authEnabled} />
         {ready ? (
           <Group orientation="horizontal" className="min-h-0 flex-1">
@@ -239,12 +240,12 @@ export function App({ authEnabled }: { authEnabled: boolean }) {
                 <Panel id="main" minSize="30">
                   <Group orientation="vertical" className="h-full">
                     <Panel id="main-content" minSize="20">
-                      <div className="flex h-full min-h-0 flex-col">
+                      <main className="flex h-full min-h-0 flex-col">
                         <TabBar />
                         <div className="min-h-0 flex-1">
                           <MainArea />
                         </div>
-                      </div>
+                      </main>
                     </Panel>
                     {consoleOpen && (
                       <>
@@ -286,12 +287,12 @@ export function App({ authEnabled }: { authEnabled: boolean }) {
                 <Panel id="main" minSize="30">
                   <Group orientation="vertical" className="h-full">
                     <Panel id="main-content-right" minSize="20">
-                      <div className="flex h-full min-h-0 flex-col">
+                      <main className="flex h-full min-h-0 flex-col">
                         <TabBar />
                         <div className="min-h-0 flex-1">
                           <MainArea />
                         </div>
-                      </div>
+                      </main>
                     </Panel>
                     {consoleOpen && (
                       <>

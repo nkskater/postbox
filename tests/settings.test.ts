@@ -129,6 +129,9 @@ describe("accent colors", () => {
         const t = accentTokens(p.id, theme);
         expect(t.textContrast, `${p.id} ${theme}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t.primary, t.foreground)).toBeCloseTo(t.textContrast);
+        // In the light theme the accent is also link and badge text on a faint accent tint.
+        if (theme === "light")
+          expect(contrast(t.primary, { l: 0.93, c: 0, h: 0 }), p.id).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

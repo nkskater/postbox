@@ -67,6 +67,8 @@ export interface CodeEditorProps {
   className?: string;
   extensions?: Extension[];
   basicSetup?: ReactCodeMirrorProps["basicSetup"];
+  /** Accessible name for the editable area; defaults to the placeholder, then "Code editor". */
+  ariaLabel?: string;
 }
 
 export function CodeEditor({
@@ -80,6 +82,7 @@ export function CodeEditor({
   className,
   extensions: extra,
   basicSetup,
+  ariaLabel,
 }: CodeEditorProps) {
   const theme = useApp((s) => s.theme);
   const vars = useApp((s) => s.variables);
@@ -93,8 +96,10 @@ export function CodeEditor({
   const highlightVars = variables ?? !readOnly;
   const languageExt = useLanguage(language);
   const lineWrap = wrap ?? wrapDefault;
+  const label = ariaLabel ?? placeholder ?? "Code editor";
   const extensions = useMemo(
     () => [
+      EditorView.contentAttributes.of({ "aria-label": label }),
       ...languageExt,
       ...(highlightVars
         ? variableExtensions(vars, { ...varOpts, autocomplete: !readOnly && varOpts.autocomplete })
@@ -104,7 +109,7 @@ export function CodeEditor({
       indentUnit.of(" ".repeat(tabSize)),
       ...(extra ?? []),
     ],
-    [languageExt, highlightVars, vars, varOpts, readOnly, lineWrap, tabSize, extra],
+    [label, languageExt, highlightVars, vars, varOpts, readOnly, lineWrap, tabSize, extra],
   );
   return (
     <CodeMirror

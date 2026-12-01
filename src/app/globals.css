@@ -103,9 +103,17 @@
   --border: oklch(0.9 calc(var(--tone-c) * 0.8) var(--tone-h));
   --input: oklch(0.88 calc(var(--tone-c) * 0.8) var(--tone-h));
   --ring: oklch(0.6 0.12 52 / 45%);
-  --success: oklch(0.55 0.15 150);
+  --success: oklch(0.5 0.14 150);
   --warning: oklch(0.65 0.15 75);
   --sidebar: oklch(0.97 calc(var(--tone-c) * 0.6) var(--tone-h));
+  /* Darker method colours so the badges keep 4.5:1 contrast (same as LIGHT_METHOD_COLORS). */
+  --method-get: #047857;
+  --method-post: #a14a0b;
+  --method-put: #0369a1;
+  --method-patch: #6d28d9;
+  --method-delete: #be123c;
+  --method-head: #0f766e;
+  --method-options: #be185d;
   color-scheme: light;
 }
 

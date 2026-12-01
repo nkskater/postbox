@@ -124,7 +124,7 @@ export function GatewayPanel() {
     }
   }
   return (
-    <main className="mx-auto max-w-6xl space-y-7 p-6 pb-16">
+    <section className="mx-auto max-w-6xl space-y-7 p-6 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link href="/" className="text-sm underline">
@@ -759,6 +759,6 @@ export function GatewayPanel() {
           </section>
         </>
       )}
-    </main>
+    </section>
   );
 }
