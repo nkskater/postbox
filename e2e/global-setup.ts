@@ -7,7 +7,7 @@ import path from "node:path";
 import { WebSocketServer } from "ws";
 
 /**
- * Starts the production build (`next start`) on a free port with an empty database, plus a small
+ * Starts the standalone production build on a free port with an empty database, plus a small
  * target API for requests to hit. Tests read the addresses from the environment (`provide`).
  */
 const apps: ChildProcess[] = [];
@@ -25,6 +25,9 @@ const freePort = () =>
   });
 
 export default async function setup({ provide }: { provide: (key: string, value: string) => void }) {
+  const standalone = path.resolve(".next/standalone");
+  fs.cpSync(".next/static", path.join(standalone, ".next/static"), { recursive: true });
+  fs.cpSync("public", path.join(standalone, "public"), { recursive: true });
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "postbox-e2e-"));
   const port = await freePort();
   const targetPort = await freePort();
@@ -44,21 +47,19 @@ export default async function setup({ provide }: { provide: (key: string, value:
   await new Promise<void>((r) => target!.listen(targetPort, "127.0.0.1", r));
   /** Start the production build with its own database; resolves to its base URL. */
   const start = async (name: string, port: number, extraEnv: Record<string, string>) => {
-    const child = spawn(
-      process.execPath,
-      [path.resolve("node_modules/next/dist/bin/next"), "start", "-p", String(port)],
-      {
-        env: {
-          ...process.env,
-          DATABASE_PATH: path.join(dir, `${name}.sqlite`),
-          NEXT_TELEMETRY_DISABLED: "1",
-          POSTBOX_VAULT_KEY_FILE: path.join(dir, `${name}.vault-keys.json`),
-          NODE_ENV: "production",
-          ...extraEnv,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
+    const child = spawn(process.execPath, [path.join(standalone, "server.js")], {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        HOSTNAME: "127.0.0.1",
+        DATABASE_PATH: path.join(dir, `${name}.sqlite`),
+        NEXT_TELEMETRY_DISABLED: "1",
+        POSTBOX_VAULT_KEY_FILE: path.join(dir, `${name}.vault-keys.json`),
+        NODE_ENV: "production",
+        ...extraEnv,
       },
-    );
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     apps.push(child);
     let log = "";
     child.stdout?.on("data", (c) => (log += c));

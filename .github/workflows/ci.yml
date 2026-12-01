@@ -47,6 +47,17 @@ jobs:
         run: npm run build:vscode
       - name: Check startup memory
         run: npm run check:memory
+      - name: Archive the production build
+        run: |
+          echo "Standalone build size: $(du -sh .next/standalone | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          # Use portable files in the archive so Windows can unpack the Turbopack package links.
+          tar --dereference --hard-dereference -czf postbox-build.tar.gz .next/standalone .next/static public dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postbox-build
+          path: postbox-build.tar.gz
+          compression-level: 0
+          if-no-files-found: error
 
   browser-tests:
     name: Browser smoke tests
@@ -64,7 +75,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: postbox-build
+      - run: tar -xzf postbox-build.tar.gz
       - run: npm run test:e2e
 
   windows-package:
@@ -83,7 +97,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build:windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: postbox-build
+      - run: tar -xzf postbox-build.tar.gz
+      - run: npm run build:windows -- --skip-build
       - name: Smoke test packaged Windows app, local proxy execution, CLI, and shortcuts
         shell: pwsh
         run: |
@@ -250,6 +268,10 @@ jobs:
           workspaces: desktop/src-tauri
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: postbox-build
+      - run: tar -xzf postbox-build.tar.gz
       - name: Check Rust formatting
         run: |
           rustup component add rustfmt
@@ -284,7 +306,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TEST_UPDATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
-        run: npm run build:desktop -- --tauri-config ${{ runner.temp }}/update/build.json ${{ env.UPDATE_SMOKE == '1' && '--features update-test' || '' }}
+        run: npm run build:desktop -- --skip-build --tauri-config ${{ runner.temp }}/update/build.json ${{ env.UPDATE_SMOKE == '1' && '--features update-test' || '' }}
       - name: Build an older test version for the update smoke test (not on tags)
         if: env.UPDATE_SMOKE == '1'
         env:
@@ -571,6 +593,10 @@ jobs:
           cache-to: type=gha,mode=max,scope=container-amd64
       - name: Smoke test the container
         run: scripts/container-smoke.sh postbox:smoke
+      - name: Report the runtime image size
+        run: |
+          size=$(docker image inspect --format '{{.Size}}' postbox:smoke)
+          echo "Runtime image size: $(numfmt --to=iec-i --suffix=B "$size") ($size bytes)" >> "$GITHUB_STEP_SUMMARY"
       - name: Validate the compose file
         run: docker compose config --quiet
 
@@ -588,7 +614,27 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
+      - name: Build the arm64 image on the native builder
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: postbox:arm64-smoke
+          cache-from: |
+            type=gha,scope=container-amd64
+            type=gha,scope=container-multiarch
+      - name: Smoke test the arm64 image under emulation
+        run: |
+          container=$(docker run --detach --platform linux/arm64 --publish 127.0.0.1::3000 postbox:arm64-smoke)
+          trap 'docker logs "$container"; docker rm --force --volumes "$container"' EXIT
+          endpoint="http://$(docker port "$container" 3000/tcp)"
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            --max-time 10 "$endpoint/api/health" | jq -e '.status == "ok"'
+          curl --fail --silent --show-error --max-time 20 "$endpoint/api/workspaces" | jq -e '.[0].id'
       - uses: docker/login-action@v4.7.0
         with:
           registry: ghcr.io

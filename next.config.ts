@@ -9,6 +9,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  images: { unoptimized: true },
   // Load compiled route modules on first use instead of retaining every feature at startup.
   experimental: { preloadEntriesOnStart: false },
   // Native / WASM packages must be loaded from node_modules at runtime rather than bundled.
@@ -22,7 +23,11 @@ const nextConfig: NextConfig = {
   ],
   // Make sure the QuickJS WASM binary and DB migrations end up in the standalone bundle.
   outputFileTracingIncludes: {
-    "/**": ["./node_modules/@jitl/quickjs-wasmfile-release-sync/dist/**", "./drizzle/**"],
+    "/**": [
+      "./node_modules/@jitl/quickjs-wasmfile-release-sync/dist/**",
+      "./drizzle/*.sql",
+      "./drizzle/meta/_journal.json",
+    ],
   },
   poweredByHeader: false,
   // Default protection for the app and API. The public mock, webhook and capture receivers are
