@@ -632,7 +632,7 @@ jobs:
           container=$(docker run --detach --platform linux/arm64 --publish 127.0.0.1::3000 postbox:arm64-smoke)
           trap 'docker logs "$container"; docker rm --force --volumes "$container"' EXIT
           endpoint="http://$(docker port "$container" 3000/tcp)"
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
             --max-time 10 "$endpoint/api/health" | jq -e '.status == "ok"'
           curl --fail --silent --show-error --max-time 20 "$endpoint/api/workspaces" | jq -e '.[0].id'
       - uses: docker/login-action@v4.7.0
