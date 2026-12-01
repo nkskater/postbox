@@ -210,10 +210,11 @@ describe("sandbox worker pool", () => {
       root,
       scopes: emptyScopes(),
       options: DEFAULT_RUN_OPTIONS,
-      scriptLimits: { timeoutMs: 500 },
+      scriptLimits: { timeoutMs: 1000 },
     });
     // Two concurrent probes, due 200 ms into the run (mid-script): measured from when they were due,
-    // so a blocked event loop that delays the probes themselves counts against them.
+    // so a blocked event loop that delays the probes themselves counts against them. A blocked loop
+    // would make them about 800 ms late; the 250 ms bound leaves room for slow CI runners.
     const due = performance.now() + 200;
     const probe = () =>
       new Promise<{ status: number; late: number }>((resolve) =>
@@ -222,7 +223,7 @@ describe("sandbox worker pool", () => {
     const checks = await Promise.all([probe(), probe()]);
     for (const check of checks) {
       expect(check.status).toBe(200);
-      expect(check.late).toBeLessThan(100);
+      expect(check.late).toBeLessThan(250);
     }
     const { summary } = await run;
     expect(summary.totalRequests).toBe(3);
