@@ -38,6 +38,8 @@ export interface VarInputProps {
   vaultable?: boolean;
   autoFocus?: boolean;
   onPasteText?: (text: string) => boolean;
+  /** Accessible name; defaults to the placeholder, then "Value". */
+  ariaLabel?: string;
 }
 
 export function VarInput({
@@ -51,6 +53,7 @@ export function VarInput({
   vaultable,
   autoFocus,
   onPasteText,
+  ariaLabel,
 }: VarInputProps) {
   const theme = useApp((s) => s.theme);
   const vars = useApp((s) => s.variables);
@@ -64,8 +67,13 @@ export function VarInput({
   });
   const hasEnter = !!onEnter;
   const hasPaste = !!onPasteText;
+  const label = ariaLabel ?? placeholder ?? "Value";
   const extensions = useMemo(() => {
-    const exts: Extension[] = [singleLine, ...variableExtensions(vars, varOpts)];
+    const exts: Extension[] = [
+      singleLine,
+      EditorView.contentAttributes.of({ "aria-label": label }),
+      ...variableExtensions(vars, varOpts),
+    ];
     if (placeholder) exts.push(placeholderExt(placeholder));
     if (hasEnter)
       exts.push(Prec.highest(keymap.of([{ key: "Enter", run: () => (enterRef.current?.(), true) }])));
@@ -84,7 +92,7 @@ export function VarInput({
         }),
       );
     return exts;
-  }, [vars, varOpts, placeholder, hasEnter, masked, hasPaste]);
+  }, [label, vars, varOpts, placeholder, hasEnter, masked, hasPaste]);
 
   return (
     <div

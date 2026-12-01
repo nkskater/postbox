@@ -409,7 +409,7 @@ export function WorkflowPanel() {
   };
   const issues = graph ? validateGraph(graph) : [];
   return (
-    <main className={styles.page}>
+    <section className={styles.page}>
       <header className={styles.header}>
         <Link href="/" target="_blank" rel="noopener noreferrer">
           <ArrowLeft size={16} /> API client
@@ -1385,7 +1385,7 @@ export function WorkflowPanel() {
           )}
         </section>
       </div>
-    </main>
+    </section>
   );
 }
 function JsonEditor({

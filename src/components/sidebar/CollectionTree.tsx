@@ -2,9 +2,14 @@
 /**
  * Collections sidebar: nested folders and requests with search, inline rename,
  * duplicate/delete, drag & drop (reorder or move into folders) and quick actions.
+ * The tree follows the ARIA tree pattern: one tab stop (roving tabindex), arrow keys to move
+ * and expand/collapse, Enter to open, and Alt+Up/Down (or Move up/down in the actions menu)
+ * as the keyboard alternative to drag & drop.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -79,6 +84,8 @@ export function CollectionTree() {
   const [confirm, setConfirm] = useState<{ kind: "folder" | "request"; id: string; name: string } | null>(
     null,
   );
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
 
   const activeRequestId = useMemo(() => {
     const t = tabs.find((x) => x.id === activeTabId);
@@ -137,6 +144,26 @@ export function CollectionTree() {
     for (const f of folders) if (f.name.toLowerCase().includes(q)) addAncestors(f.id);
     return keep;
   }, [filter, folders, requests]);
+
+  // Tree items in display order, for the roving tab stop.
+  const order = useMemo(() => {
+    const out: string[] = [];
+    const walk = (parentId: string | null) => {
+      for (const node of children.get(parentId) ?? []) {
+        if (visible && !visible.has(node.item.id)) continue;
+        out.push(node.item.id);
+        if (node.kind === "folder" && (expanded.has(node.item.id) || visible)) walk(node.item.id);
+      }
+    };
+    walk(null);
+    return out;
+  }, [children, visible, expanded]);
+  const tabbableId =
+    focusedId && order.includes(focusedId)
+      ? focusedId
+      : activeRequestId && order.includes(activeRequestId)
+        ? activeRequestId
+        : (order[0] ?? null);
 
   const run = async (fn: () => Promise<unknown>, success?: string) => {
     try {
@@ -208,6 +235,76 @@ export function CollectionTree() {
     URL.revokeObjectURL(a.href);
   };
 
+  // Keyboard alternative to drag & drop: move an item one place up or down among its siblings.
+  const siblingsOf = (kind: "folder" | "request", id: string) => {
+    const parentId =
+      kind === "folder"
+        ? (folders.find((f) => f.id === id)?.parentId ?? null)
+        : (requests.find((r) => r.id === id)?.folderId ?? null);
+    const siblings = children.get(parentId) ?? [];
+    return { parentId, siblings, pos: siblings.findIndex((s) => s.item.id === id && s.kind === kind) };
+  };
+  const canMove = (kind: "folder" | "request", id: string, delta: -1 | 1) => {
+    const { siblings, pos } = siblingsOf(kind, id);
+    return pos >= 0 && pos + delta >= 0 && pos + delta < siblings.length;
+  };
+  const moveBy = (kind: "folder" | "request", id: string, delta: -1 | 1) => {
+    if (!canMove(kind, id, delta)) return;
+    const { parentId, pos } = siblingsOf(kind, id);
+    // api.move takes the index among the siblings without the moved item.
+    return run(() => api.move(kind, id, parentId, pos + delta));
+  };
+
+  const focusItem = (id: string | undefined) => {
+    if (!id) return;
+    setFocusedId(id);
+    treeRef.current?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(id)}"]`)?.focus();
+  };
+
+  const onTreeKeyDown = (e: React.KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (el.getAttribute("role") !== "treeitem") return;
+    const id = el.dataset.treeId!;
+    const kind = el.dataset.kind as "folder" | "request";
+    const i = order.indexOf(id);
+    const isOpen = kind === "folder" && el.getAttribute("aria-expanded") === "true";
+    let handled = true;
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      void moveBy(kind, id, e.key === "ArrowUp" ? -1 : 1);
+    } else if (e.altKey || e.ctrlKey || e.metaKey) {
+      handled = false;
+    } else if (e.key === "ArrowDown") focusItem(order[i + 1]);
+    else if (e.key === "ArrowUp") focusItem(order[i - 1]);
+    else if (e.key === "Home") focusItem(order[0]);
+    else if (e.key === "End") focusItem(order[order.length - 1]);
+    else if (e.key === "ArrowRight") {
+      if (kind === "folder" && !isOpen) toggle(id, true);
+      else if (isOpen) focusItem(order[i + 1]);
+    } else if (e.key === "ArrowLeft") {
+      if (isOpen && !visible) toggle(id, false);
+      else focusItem(el.dataset.parentId);
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (kind === "folder") toggle(id);
+      else void openRequest(id);
+    } else if (e.key === "F2") setRenaming(id);
+    else handled = false;
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const moveItems = (kind: "folder" | "request", id: string) => (
+    <>
+      <DropdownMenuItem disabled={!canMove(kind, id, -1)} onClick={() => moveBy(kind, id, -1)}>
+        <ArrowUp /> Move up
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!canMove(kind, id, 1)} onClick={() => moveBy(kind, id, 1)}>
+        <ArrowDown /> Move down
+      </DropdownMenuItem>
+    </>
+  );
+
   // ---------------------------------------------------------------- drag & drop
   const onDragOver = (e: React.DragEvent, kind: "folder" | "request", id: string) => {
     if (!drag || (drag.id === id && drag.kind === kind)) return;
@@ -269,9 +366,20 @@ export function CollectionTree() {
         const f = node.item;
         const isOpen = expanded.has(f.id) || !!visible;
         const isRoot = !f.parentId;
+        const rowTab = tabbableId === f.id ? 0 : -1;
         return (
-          <div key={f.id}>
+          <div key={f.id} role="none">
             <div
+              role="treeitem"
+              aria-level={depth + 1}
+              aria-expanded={isOpen}
+              aria-selected={false}
+              aria-label={f.name}
+              tabIndex={rowTab}
+              data-tree-id={f.id}
+              data-kind="folder"
+              data-parent-id={f.parentId ?? undefined}
+              onFocus={(e) => e.target === e.currentTarget && setFocusedId(f.id)}
               draggable={renaming !== f.id}
               onDragStart={(e) => {
                 e.stopPropagation();
@@ -281,7 +389,7 @@ export function CollectionTree() {
               onDragOver={(e) => onDragOver(e, "folder", f.id)}
               onDrop={onDrop}
               className={cn(
-                "group flex h-7 cursor-pointer items-center gap-1 rounded pr-1 hover:bg-accent",
+                "group flex h-7 cursor-pointer items-center gap-1 rounded pr-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
                 dropClass("folder", f.id),
               )}
               style={{ paddingLeft: 4 + depth * 14 }}
@@ -314,6 +422,7 @@ export function CollectionTree() {
                   type="button"
                   variant="ghost"
                   size="xs"
+                  tabIndex={rowTab}
                   aria-label={`Run ${isRoot ? "collection" : "folder"} ${f.name}`}
                   title={`Run ${isRoot ? "collection" : "folder"}`}
                   onClick={() =>
@@ -329,6 +438,7 @@ export function CollectionTree() {
                       variant="ghost"
                       size="icon"
                       className="size-6"
+                      tabIndex={rowTab}
                       aria-label={`Actions for ${isRoot ? "collection" : "folder"} ${f.name}`}
                       title={isRoot ? "Collection actions" : "Folder actions"}
                     >
@@ -364,6 +474,7 @@ export function CollectionTree() {
                     <DropdownMenuItem onClick={() => run(() => api.folders.duplicate(f.id), "Duplicated")}>
                       <Copy /> Duplicate
                     </DropdownMenuItem>
+                    {moveItems("folder", f.id)}
                     {isRoot && (
                       <DropdownMenuItem onClick={() => exportCollection(f.id, f.name)}>
                         <Download /> Export (Postman v2.1)
@@ -386,10 +497,11 @@ export function CollectionTree() {
               </div>
             </div>
             {isOpen && (
-              <div>
+              <div role="group">
                 {renderNodes(f.id, depth + 1)}
                 {(children.get(f.id) ?? []).length === 0 && (
                   <div
+                    role="none"
                     className="py-1 text-xs text-muted-foreground"
                     style={{ paddingLeft: 24 + (depth + 1) * 14 }}
                   >
@@ -405,9 +517,19 @@ export function CollectionTree() {
         );
       }
       const r = node.item;
+      const rowTab = tabbableId === r.id ? 0 : -1;
       return (
         <div
           key={r.id}
+          role="treeitem"
+          aria-level={depth + 1}
+          aria-selected={activeRequestId === r.id}
+          aria-label={`${r.method} ${r.name}`}
+          tabIndex={rowTab}
+          data-tree-id={r.id}
+          data-kind="request"
+          data-parent-id={r.folderId ?? undefined}
+          onFocus={(e) => e.target === e.currentTarget && setFocusedId(r.id)}
           draggable={renaming !== r.id}
           onDragStart={(e) => {
             e.stopPropagation();
@@ -419,7 +541,7 @@ export function CollectionTree() {
           onClick={() => openRequest(r.id, { preview: getSetting<boolean>("tabs.previewOnClick") })}
           onDoubleClick={() => openRequest(r.id)}
           className={cn(
-            "group flex h-7 cursor-pointer items-center gap-2 rounded pr-1 hover:bg-accent",
+            "group flex h-7 cursor-pointer items-center gap-2 rounded pr-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
             activeRequestId === r.id && "bg-accent",
             dropClass("request", r.id),
           )}
@@ -447,6 +569,7 @@ export function CollectionTree() {
                   variant="ghost"
                   size="icon"
                   className="size-6"
+                  tabIndex={rowTab}
                   aria-label={`Actions for request ${r.name}`}
                   title="Request actions"
                 >
@@ -464,6 +587,7 @@ export function CollectionTree() {
                 <DropdownMenuItem onClick={() => run(() => api.requests.duplicate(r.id), "Duplicated")}>
                   <Copy /> Duplicate
                 </DropdownMenuItem>
+                {moveItems("request", r.id)}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
@@ -481,7 +605,14 @@ export function CollectionTree() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 p-2">
-        <Button variant="ghost" size="icon" className="size-7" title="New collection" onClick={newCollection}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          title="New collection"
+          aria-label="New collection"
+          onClick={newCollection}
+        >
           <Plus className="size-4" />
         </Button>
         <div className="relative flex-1">
@@ -490,6 +621,7 @@ export function CollectionTree() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Search"
+            aria-label="Search collections"
             className="h-7 pl-7 text-xs"
           />
         </div>
@@ -498,6 +630,7 @@ export function CollectionTree() {
           size="icon"
           className="size-7"
           title="Import"
+          aria-label="Import"
           onClick={() => setImportOpen(true)}
         >
           <Upload className="size-4" />
@@ -524,7 +657,9 @@ export function CollectionTree() {
             </button>
           </div>
         ) : (
-          renderNodes(null, 0)
+          <div ref={treeRef} role="tree" aria-label="Collections" onKeyDown={onTreeKeyDown}>
+            {renderNodes(null, 0)}
+          </div>
         )}
       </div>
       <ConfirmDialog
@@ -549,6 +684,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (name: stri
   return (
     <input
       autoFocus
+      aria-label="Name"
       className="h-6 min-w-0 flex-1 rounded border border-primary bg-background px-1 outline-none"
       value={value}
       onChange={(e) => setValue(e.target.value)}

@@ -76,6 +76,7 @@ export function ScriptEditor({
           language="javascript"
           variables={false}
           onChange={onChange}
+          ariaLabel={kind === "pre" ? "Pre-request script" : "Test script"}
           placeholder={
             kind === "pre"
               ? "// Runs before the request is sent"

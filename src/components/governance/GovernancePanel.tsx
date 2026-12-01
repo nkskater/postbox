@@ -222,7 +222,7 @@ function RuleSetEditor({ workspaceId }: { workspaceId: string }) {
           ))}
           {!items.length && <p className="text-xs">No saved rule sets.</p>}
         </aside>
-        <main className="min-w-0 space-y-4">
+        <section className="min-w-0 space-y-4">
           <section className="border rounded p-3 space-y-3">
             <div className="flex flex-wrap gap-2 items-center">
               <Button
@@ -442,7 +442,7 @@ function RuleSetEditor({ workspaceId }: { workspaceId: string }) {
             </p>
           </section>
           {report && <GovernanceReportView report={report} />}
-        </main>
+        </section>
       </div>
     </div>
   );

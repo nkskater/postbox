@@ -14,6 +14,17 @@ export const DEFAULT_METHOD_COLORS: Record<MethodName, string> = {
   OPTIONS: "#f472b6",
 };
 
+/** Darker defaults for the light theme, so the method badges keep 4.5:1 contrast on light surfaces. */
+export const LIGHT_METHOD_COLORS: Record<MethodName, string> = {
+  GET: "#047857",
+  POST: "#a14a0b",
+  PUT: "#0369a1",
+  PATCH: "#6d28d9",
+  DELETE: "#be123c",
+  HEAD: "#0f766e",
+  OPTIONS: "#be185d",
+};
+
 export const STATUS_KEYS = ["ok", "redirect", "error"] as const;
 export type StatusKey = (typeof STATUS_KEYS)[number];
 export const STATUS_LABELS: Record<StatusKey, string> = {
@@ -67,11 +78,16 @@ export function serializeColors<K extends string>(colors: Partial<Record<K, stri
 }
 
 /** Every color variable, always set, so removing a customisation restores the default. */
-export function colorVars(methodRaw: unknown, statusRaw: unknown): Record<string, string> {
+export function colorVars(
+  methodRaw: unknown,
+  statusRaw: unknown,
+  theme: "dark" | "light" = "dark",
+): Record<string, string> {
   const methods = parseColors(methodRaw, METHODS);
   const status = parseColors(statusRaw, STATUS_KEYS);
   const vars: Record<string, string> = {};
-  for (const m of METHODS) vars[`--method-${m.toLowerCase()}`] = methods[m] ?? DEFAULT_METHOD_COLORS[m];
+  for (const m of METHODS) vars[`--method-${m.toLowerCase()}`] =
+      methods[m] ?? (theme === "light" ? LIGHT_METHOD_COLORS : DEFAULT_METHOD_COLORS)[m];
   for (const k of STATUS_KEYS) vars[`--status-${k}`] = status[k] ?? STATUS_THEME_DEFAULT[k];
   return vars;
 }

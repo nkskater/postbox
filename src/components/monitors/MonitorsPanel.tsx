@@ -232,7 +232,7 @@ function MonitorDashboard({ workspaceId }: { workspaceId: string }) {
             <p className="text-xs text-muted-foreground">Create a monitor for a collection or folder.</p>
           )}
         </aside>
-        <main className="space-y-4 min-w-0">
+        <section className="space-y-4 min-w-0">
           <section className="rounded border p-3 space-y-3">
             <h2 className="font-medium">{selected ? "Monitor configuration" : "Create monitor"}</h2>
             <div className="grid gap-3 md:grid-cols-3">
@@ -541,7 +541,7 @@ function MonitorDashboard({ workspaceId }: { workspaceId: string }) {
               </section>
             </>
           )}
-        </main>
+        </section>
       </div>
     </div>
   );

@@ -227,6 +227,7 @@ export function RequestEditor({ tab }: { tab: RequestTab }) {
             ))}
             <input
               className="min-w-24 rounded bg-transparent px-1 py-0.5 text-sm font-medium text-foreground outline-none hover:bg-accent focus:bg-accent"
+              aria-label="Request name"
               value={d.name}
               onChange={(e) => set({ name: e.target.value })}
               size={Math.max(10, d.name.length)}
@@ -275,6 +276,7 @@ export function RequestEditor({ tab }: { tab: RequestTab }) {
               onValueChange={(method) => set({ method })}
             >
               <SelectTrigger
+                aria-label="HTTP method"
                 className={cn(
                   "h-9 w-28 shrink-0 rounded-r-none border-0 border-r font-mono text-xs font-bold",
                   methodColor(d.method),
@@ -296,6 +298,7 @@ export function RequestEditor({ tab }: { tab: RequestTab }) {
               onEnter={send}
               onPasteText={onPaste}
               placeholder="Enter URL or paste a cURL command"
+              ariaLabel="Request URL"
               className="h-9 flex-1 border-0 focus-within:ring-0"
             />
           </div>

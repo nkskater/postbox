@@ -230,7 +230,7 @@ function WorkspaceSpecifications({ workspaceId }: { workspaceId: string }) {
           ))}
           {!items.length && <p className="text-sm text-muted-foreground">No saved specifications.</p>}
         </aside>
-        <main className="min-w-0 space-y-4">
+        <section className="min-w-0 space-y-4">
           <section className="rounded border p-3 space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="text-xs">
@@ -614,7 +614,7 @@ function WorkspaceSpecifications({ workspaceId }: { workspaceId: string }) {
               <CommentsPanel key={doc.id} kind="specification" targetId={doc.id} />
             </section>
           )}
-        </main>
+        </section>
       </div>
     </div>
   );

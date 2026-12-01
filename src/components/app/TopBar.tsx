@@ -66,7 +66,7 @@ export function TopBar({ authEnabled }: { authEnabled: boolean }) {
         value={workspaceId ?? undefined}
         onValueChange={(v) => (v === "__new" ? setNewWs("") : setWorkspace(v))}
       >
-        <SelectTrigger size="sm" className="h-7 w-48 text-xs">
+        <SelectTrigger size="sm" className="h-7 w-48 text-xs" aria-label="Workspace">
           <SelectValue placeholder="Workspace" />
         </SelectTrigger>
         <SelectContent>
@@ -111,7 +111,7 @@ export function TopBar({ authEnabled }: { authEnabled: boolean }) {
         value={environmentId ?? "__none"}
         onValueChange={(v) => setEnvironment(v === "__none" ? null : v)}
       >
-        <SelectTrigger size="sm" className="h-7 w-48 text-xs">
+        <SelectTrigger size="sm" className="h-7 w-48 text-xs" aria-label="Environment">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
